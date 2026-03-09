@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <!-- PWA -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#2563eb">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="HRMS">
+    <link rel="apple-touch-icon" href="/icons/icon-152.png">
+    <link rel="apple-touch-icon" sizes="192x192" href="/icons/icon-192.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+    <title>Payslips - HRMS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/css/style.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body class="bg-gray-50">
+<div class="dashboard-layout">
+    <aside id="sidebar" class="sidebar-container"></aside>
+    <main class="main-content">
+        <header id="header" class="top-header"></header>
+        <div class="content-area">
+            <div id="payslipList" class="space-y-3">
+                <p class="text-center text-gray-400 py-8">Loading payslips...</p>
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- Payslip Modal -->
+<div id="payslipModal" class="hidden fixed inset-0 z-50 modal-backdrop" onclick="if(event.target===this)closeModal()">
+    <div class="modal-box" id="payslipContent">
+        <!-- filled by JS -->
+    </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/main.js"></script>
+<script>
+const months = ['','January','February','March','April','May','June','July','August','September','October','November','December'];
+let currentUser, allPayslips = [];
+
+document.addEventListener('DOMContentLoaded', async () => {
+    currentUser = await initPage('employee', 'My Payslips');
+    if (!currentUser) return;
+    loadPayslips();
+});
+
+async function loadPayslips() {
+    const list = document.getElementById('payslipList');
+    try {
+        allPayslips = await fetchAPI(`/payroll/employee/${currentUser.id}`);
+        if (!allPayslips.length) {
+            list.innerHTML = `<div class="text-center py-12"><i class="fas fa-file-invoice-dollar text-4xl text-gray-200 mb-3 block"></i><p class="text-gray-400 text-sm">No payslips available yet</p><p class="text-gray-300 text-xs mt-1">Your admin will generate payroll monthly</p></div>`;
+            return;
+        }
+        list.innerHTML = allPayslips.map((p, i) => `
+            <div class="data-card flex items-center justify-between cursor-pointer" onclick="openPayslip(${i})">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-green-100 rounded-xl flex items-center justify-center">
+                        <i class="fas fa-file-invoice-dollar text-green-600"></i>
+                    </div>
+                    <div>
+                        <p class="font-semibold text-gray-800 text-sm">${months[p.month]} ${p.year}</p>
+                        <p class="text-xs text-gray-500">${p.present_days} days present · ${p.overtime_hours}h OT</p>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <p class="font-bold text-green-700 text-sm">₹${p.net_salary.toLocaleString('en-IN')}</p>
+                    <p class="text-xs text-gray-400">Net Salary</p>
+                </div>
+            </div>`).join('');
+    } catch { list.innerHTML = '<p class="text-center text-red-400 text-sm py-8">Error loading payslips</p>'; }
+}
+
+function openPayslip(i) {
+    const p = allPayslips[i];
+    const modal = document.getElementById('payslipModal');
+    document.getElementById('payslipContent').innerHTML = `
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="font-bold text-gray-800">Payslip — ${months[p.month]} ${p.year}</h3>
+            <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600 p-1"><i class="fas fa-times text-xl"></i></button>
+        </div>
+        <div id="printSlip" class="space-y-4">
+            <div class="bg-blue-600 rounded-xl p-4 text-white text-center">
+                <p class="text-blue-200 text-xs font-medium uppercase tracking-wider">HRMS Payslip</p>
+                <h2 class="text-xl font-bold mt-1">${currentUser.name}</h2>
+                <p class="text-blue-200 text-sm">${currentUser.department || 'Employee'}</p>
+                <p class="mt-2 text-sm font-semibold">${months[p.month]} ${p.year}</p>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-sm">
+                ${row('Working Days', p.total_working_days)}
+                ${row('Present Days', p.present_days, 'text-green-600')}
+                ${row('Leave Days', p.leave_days, 'text-blue-600')}
+                ${row('Absent Days', p.absent_days, p.absent_days > 0 ? 'text-red-500' : '')}
+                ${row('Overtime Hours', p.overtime_hours + ' hrs', 'text-orange-600')}
+            </div>
+            <div class="border-t border-gray-100 pt-3 space-y-2 text-sm">
+                ${rowSalary('Base Salary', p.base_salary)}
+                ${rowSalary('Overtime Pay', '+' + p.overtime_pay, 'text-green-600')}
+                ${rowSalary('Deductions', '-' + p.deductions, 'text-red-500')}
+            </div>
+            <div class="bg-green-50 border border-green-200 rounded-xl p-4 flex items-center justify-between">
+                <span class="font-bold text-gray-800">Net Salary</span>
+                <span class="text-2xl font-bold text-green-700">₹${p.net_salary.toLocaleString('en-IN')}</span>
+            </div>
+        </div>
+        <div class="flex gap-3 mt-4">
+            <button onclick="downloadPDF()" class="btn btn-primary flex-1"><i class="fas fa-download"></i> Download PDF</button>
+            <button onclick="closeModal()" class="btn btn-secondary flex-1">Close</button>
+        </div>`;
+    modal.classList.remove('hidden');
+    window._currentPayslip = p;
+}
+
+function row(label, value, cls='text-gray-800') {
+    return `<div class="flex justify-between p-2 bg-gray-50 rounded-lg"><span class="text-gray-500">${label}</span><span class="font-medium ${cls}">${value}</span></div>`;
+}
+function rowSalary(label, value, cls='text-gray-800') {
+    return `<div class="flex justify-between"><span class="text-gray-500">${label}</span><span class="font-semibold ${cls}">₹${String(value).replace(/^[+-]/, m => m + '')}`.replace('₹+', '+₹').replace('₹-', '-₹') + `</span></div>`;
+}
+
+function closeModal() { document.getElementById('payslipModal').classList.add('hidden'); }
+
+function downloadPDF() {
+    const { jsPDF } = window.jspdf;
+    const p = window._currentPayslip;
+    const doc = new jsPDF({ unit:'mm', format:'a4' });
+    const m = months[p.month];
+
+    doc.setFillColor(37,99,235);
+    doc.rect(0,0,210,40,'F');
+    doc.setTextColor(255,255,255);
+    doc.setFontSize(20); doc.setFont('helvetica','bold');
+    doc.text('HRMS PAYSLIP', 105, 15, { align:'center' });
+    doc.setFontSize(11); doc.setFont('helvetica','normal');
+    doc.text(`${m} ${p.year}`, 105, 25, { align:'center' });
+    doc.text(`${currentUser.name} | ${currentUser.department || 'Employee'}`, 105, 33, { align:'center' });
+
+    doc.setTextColor(0,0,0);
+    let y = 55;
+    const line = (lbl, val, bold=false) => {
+        doc.setFont('helvetica', bold ? 'bold' : 'normal');
+        doc.setFontSize(10);
+        doc.setTextColor(80,80,80); doc.text(lbl, 20, y);
+        doc.setTextColor(0,0,0); doc.text(String(val), 150, y, { align:'right' });
+        y += 8;
+    };
+    const divider = () => { doc.setDrawColor(220,220,220); doc.line(20, y, 190, y); y += 5; };
+
+    doc.setFontSize(11); doc.setFont('helvetica','bold'); doc.text('Attendance Summary', 20, y); y += 7;
+    divider();
+    line('Total Working Days', p.total_working_days);
+    line('Present Days', p.present_days);
+    line('Leave Days', p.leave_days);
+    line('Absent Days', p.absent_days);
+    line('Overtime Hours', p.overtime_hours + ' hrs');
+    y += 4; divider();
+    doc.setFontSize(11); doc.setFont('helvetica','bold'); doc.text('Salary Breakdown', 20, y); y += 7;
+    divider();
+    line('Base Salary', `INR ${p.base_salary.toLocaleString('en-IN')}`);
+    line('Overtime Pay', `+ INR ${p.overtime_pay.toLocaleString('en-IN')}`);
+    line('Deductions', `- INR ${p.deductions.toLocaleString('en-IN')}`);
+    y += 4; divider();
+
+    doc.setFillColor(236,253,245);
+    doc.rect(15, y-3, 180, 14, 'F');
+    doc.setFont('helvetica','bold'); doc.setFontSize(13);
+    doc.setTextColor(22,163,74); doc.text('NET SALARY', 20, y+6);
+    doc.text(`INR ${p.net_salary.toLocaleString('en-IN')}`, 190, y+6, { align:'right' });
+
+    doc.save(`Payslip_${m}_${p.year}.pdf`);
+    showToast('Payslip downloaded! 📄');
+}
+</script>
+    <!-- Service Worker Registration -->
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("/sw.js")
+            .then(reg => console.log("[PWA] SW registered:", reg.scope))
+            .catch(err => console.warn("[PWA] SW failed:", err));
+        });
+      }
+    </script>
+</body>
+</html>

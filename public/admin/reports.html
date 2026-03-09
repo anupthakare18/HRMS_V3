@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <!-- PWA -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#2563eb">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="HRMS">
+    <link rel="apple-touch-icon" href="/icons/icon-152.png">
+    <link rel="apple-touch-icon" sizes="192x192" href="/icons/icon-192.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+    <title>Work Reports - HRMS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/css/style.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-50">
+<div class="dashboard-layout">
+    <aside id="sidebar" class="sidebar-container"></aside>
+    <main class="main-content">
+        <header id="header" class="top-header"></header>
+        <div class="content-area">
+            <div class="flex flex-wrap items-center gap-3 mb-4">
+                <input type="date" id="filterDate" class="form-input flex-1" style="min-width:140px;max-width:200px">
+                <button onclick="loadReports()" class="btn btn-secondary text-sm px-3 py-2">Filter</button>
+                <button onclick="document.getElementById('filterDate').value='';loadReports()" class="btn btn-secondary text-sm px-3 py-2">All</button>
+                <button onclick="exportToExcel()" class="btn btn-success text-sm px-3 py-2 ml-auto"><i class="fas fa-file-excel mr-1"></i>Export</button>
+            </div>
+            <div id="reportsContainer" class="space-y-3">
+                <p class="text-center text-gray-400 py-8 text-sm">Loading...</p>
+            </div>
+        </div>
+    </main>
+</div>
+<script src="/js/api.js"></script>
+<script src="/js/main.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+    await initPage('admin', 'Work Reports');
+    document.getElementById('filterDate').value = new Date().toISOString().split('T')[0];
+    loadReports();
+});
+async function loadReports() {
+    const date = document.getElementById('filterDate').value;
+    const c = document.getElementById('reportsContainer');
+    try {
+        const reports = await fetchAPI(`/reports${date ? '?date='+date : ''}`);
+        if (!reports.length) { c.innerHTML = '<div class="text-center py-12"><i class="fas fa-inbox text-4xl text-gray-200 mb-3 block"></i><p class="text-gray-400 text-sm">No reports found</p></div>'; return; }
+        c.innerHTML = reports.map(r => `
+            <div class="card p-4">
+                <div class="flex items-center gap-3 mb-3">
+                    <div class="w-9 h-9 bg-purple-100 rounded-full flex items-center justify-center text-purple-600 font-bold text-sm">${r.name.charAt(0)}</div>
+                    <div>
+                        <p class="font-semibold text-gray-800 text-sm">${r.name}</p>
+                        <p class="text-xs text-gray-400">${r.date}</p>
+                    </div>
+                </div>
+                <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Work Summary</p>
+                <p class="text-sm text-gray-700 bg-gray-50 p-3 rounded-xl whitespace-pre-line">${r.work_summary}</p>
+                ${r.notes ? `<p class="text-xs font-semibold text-gray-500 uppercase tracking-wider mt-3 mb-1.5">Notes</p><p class="text-sm text-gray-600 border-l-4 border-yellow-300 pl-3 italic">${r.notes}</p>` : ''}
+            </div>`).join('');
+    } catch { c.innerHTML = '<p class="text-center text-red-400 text-sm">Error loading</p>'; }
+}
+async function exportToExcel() {
+    try { const blob = await fetchAPI('/export/reports'); downloadBlob(blob, 'work_reports.xlsx'); showToast('Exported!'); }
+    catch { showToast('Export failed', 'error'); }
+}
+</script>
+    <!-- Service Worker Registration -->
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("/sw.js")
+            .then(reg => console.log("[PWA] SW registered:", reg.scope))
+            .catch(err => console.warn("[PWA] SW failed:", err));
+        });
+      }
+    </script>
+</body>
+</html>

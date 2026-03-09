@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <!-- PWA -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#2563eb">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="HRMS">
+    <link rel="apple-touch-icon" href="/icons/icon-152.png">
+    <link rel="apple-touch-icon" sizes="192x192" href="/icons/icon-192.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+    <title>Leaves - HRMS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/css/style.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-50">
+<div class="dashboard-layout">
+    <aside id="sidebar" class="sidebar-container"></aside>
+    <main class="main-content">
+        <header id="header" class="top-header"></header>
+        <div class="content-area">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="font-bold text-gray-800">Leave Applications</h2>
+                <button onclick="exportToExcel()" class="btn btn-success text-xs px-3 py-2"><i class="fas fa-file-excel mr-1"></i>Export</button>
+            </div>
+            <div id="leaveList" class="space-y-3">
+                <p class="text-center text-gray-400 py-8 text-sm">Loading...</p>
+            </div>
+        </div>
+    </main>
+</div>
+<script src="/js/api.js"></script>
+<script src="/js/main.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+    await initPage('admin', 'Leave Management');
+    loadLeaves();
+});
+
+async function loadLeaves() {
+    const list = document.getElementById('leaveList');
+    try {
+        const leaves = await fetchAPI('/leaves');
+        if (!leaves.length) { list.innerHTML = '<div class="text-center py-10"><i class="fas fa-calendar-check text-4xl text-gray-200 mb-3 block"></i><p class="text-gray-400 text-sm">No leave applications</p></div>'; return; }
+        const sc = { approved:'badge-green', rejected:'badge-red', pending:'badge-yellow' };
+        list.innerHTML = leaves.map(l => `
+            <div class="data-card">
+                <div class="flex items-start justify-between mb-3">
+                    <div class="flex items-center gap-3">
+                        <div class="w-9 h-9 bg-blue-100 rounded-full flex items-center justify-center text-blue-600 font-bold text-sm">${l.name.charAt(0)}</div>
+                        <div>
+                            <p class="font-semibold text-gray-800 text-sm">${l.name}</p>
+                            <p class="text-xs text-gray-500">${l.leave_type} · ${l.start_date} → ${l.end_date}</p>
+                        </div>
+                    </div>
+                    <span class="badge ${sc[l.status]||'badge-gray'}">${l.status}</span>
+                </div>
+                <p class="text-sm text-gray-600 bg-gray-50 rounded-lg p-2 mb-3">${l.reason}</p>
+                ${l.status === 'pending' ? `
+                <div class="flex gap-2">
+                    <button onclick="updateLeave('${l.id}','approved')" class="btn btn-success flex-1 text-xs py-2"><i class="fas fa-check mr-1"></i>Approve</button>
+                    <button onclick="updateLeave('${l.id}','rejected')" class="btn btn-danger flex-1 text-xs py-2"><i class="fas fa-times mr-1"></i>Reject</button>
+                </div>` : `<p class="text-xs text-gray-400">Applied: ${new Date(l.created_at).toLocaleDateString('en-IN')}</p>`}
+            </div>`).join('');
+    } catch { list.innerHTML = '<p class="text-center text-red-400 text-sm">Error loading</p>'; }
+}
+
+async function updateLeave(id, status) {
+    try {
+        await fetchAPI(`/leaves/${id}`, { method: 'PUT', body: JSON.stringify({ status }) });
+        showToast(`Leave ${status} ✓`);
+        loadLeaves();
+    } catch (err) { showToast(err.message, 'error'); }
+}
+async function exportToExcel() {
+    try { const blob = await fetchAPI('/export/leaves'); downloadBlob(blob, 'leave_report.xlsx'); showToast('Exported!'); }
+    catch { showToast('Export failed', 'error'); }
+}
+</script>
+    <!-- Service Worker Registration -->
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("/sw.js")
+            .then(reg => console.log("[PWA] SW registered:", reg.scope))
+            .catch(err => console.warn("[PWA] SW failed:", err));
+        });
+      }
+    </script>
+</body>
+</html>

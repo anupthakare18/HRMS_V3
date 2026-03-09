@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <!-- PWA -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#2563eb">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="HRMS">
+    <link rel="apple-touch-icon" href="/icons/icon-152.png">
+    <link rel="apple-touch-icon" sizes="192x192" href="/icons/icon-192.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+    <title>Leave - HRMS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/css/style.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-50">
+<div class="dashboard-layout">
+    <aside id="sidebar" class="sidebar-container"></aside>
+    <main class="main-content">
+        <header id="header" class="top-header"></header>
+        <div class="content-area">
+
+            <!-- Leave Balance -->
+            <div class="card mb-5">
+                <div class="card-header">
+                    <h3 class="font-semibold text-gray-800 text-sm">Leave Balance <span id="balYear" class="text-xs text-gray-400 font-normal"></span></h3>
+                </div>
+                <div class="p-4 grid grid-cols-3 gap-3" id="balanceGrid">
+                    <div class="text-center p-3 bg-blue-50 rounded-xl"><div class="text-2xl font-bold text-blue-600" id="balSick">-</div><div class="text-xs text-gray-600 font-medium mt-0.5">Sick</div><div class="text-xs text-gray-400" id="balSickUsed"></div></div>
+                    <div class="text-center p-3 bg-green-50 rounded-xl"><div class="text-2xl font-bold text-green-600" id="balCasual">-</div><div class="text-xs text-gray-600 font-medium mt-0.5">Casual</div><div class="text-xs text-gray-400" id="balCasualUsed"></div></div>
+                    <div class="text-center p-3 bg-purple-50 rounded-xl"><div class="text-2xl font-bold text-purple-600" id="balPaid">-</div><div class="text-xs text-gray-600 font-medium mt-0.5">Paid</div><div class="text-xs text-gray-400" id="balPaidUsed"></div></div>
+                </div>
+            </div>
+
+            <!-- Apply Form -->
+            <div class="card mb-5">
+                <div class="card-header"><h3 class="font-semibold text-gray-800 text-sm">Apply for Leave</h3></div>
+                <div class="p-4">
+                    <form id="leaveForm" class="space-y-4">
+                        <div>
+                            <label class="form-label">Leave Type</label>
+                            <select id="leaveType" required class="form-input">
+                                <option value="">Select type</option>
+                                <option value="Sick">Sick Leave</option>
+                                <option value="Casual">Casual Leave</option>
+                                <option value="Paid">Paid Leave</option>
+                                <option value="Unpaid">Unpaid Leave</option>
+                            </select>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div><label class="form-label">Start Date</label><input type="date" id="startDate" required class="form-input"></div>
+                            <div><label class="form-label">End Date</label><input type="date" id="endDate" required class="form-input"></div>
+                        </div>
+                        <div>
+                            <label class="form-label">Reason</label>
+                            <textarea id="reason" rows="3" required class="form-input" placeholder="Brief reason..."></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-full">
+                            <i class="fas fa-paper-plane"></i> Submit Application
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Leave History -->
+            <div class="card">
+                <div class="card-header flex items-center justify-between">
+                    <h3 class="font-semibold text-gray-800 text-sm">Leave History</h3>
+                    <button onclick="loadHistory()" class="text-xs text-blue-600 font-medium"><i class="fas fa-sync-alt mr-1"></i>Refresh</button>
+                </div>
+                <div id="historyList" class="p-4 space-y-3">
+                    <p class="text-center text-gray-400 text-sm py-4">Loading...</p>
+                </div>
+            </div>
+
+        </div>
+    </main>
+</div>
+<script src="/js/api.js"></script>
+<script src="/js/main.js"></script>
+<script>
+let currentUser;
+document.addEventListener('DOMContentLoaded', async () => {
+    currentUser = await initPage('employee', 'Leave Request');
+    if (!currentUser) return;
+    document.getElementById('balYear').textContent = `(${new Date().getFullYear()})`;
+    loadBalance(); loadHistory();
+
+    document.getElementById('leaveForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const leaveType = document.getElementById('leaveType').value;
+        const startDate = document.getElementById('startDate').value;
+        const endDate = document.getElementById('endDate').value;
+        const reason = document.getElementById('reason').value;
+        if (new Date(startDate) > new Date(endDate)) return showToast('End date must be after start date', 'error');
+        try {
+            await fetchAPI('/leaves/apply', { method: 'POST', body: JSON.stringify({ employee_id: currentUser.id, leave_type: leaveType, start_date: startDate, end_date: endDate, reason }) });
+            showToast('Leave application submitted!');
+            e.target.reset(); loadHistory(); loadBalance();
+        } catch (err) { showToast(err.message, 'error'); }
+    });
+});
+
+async function loadBalance() {
+    try {
+        const b = await fetchAPI(`/leaves/balance/${currentUser.id}`);
+        document.getElementById('balSick').textContent = b.remaining.Sick;
+        document.getElementById('balCasual').textContent = b.remaining.Casual;
+        document.getElementById('balPaid').textContent = b.remaining.Paid;
+        document.getElementById('balSickUsed').textContent = `${b.used.Sick}/${b.allocated.Sick} used`;
+        document.getElementById('balCasualUsed').textContent = `${b.used.Casual}/${b.allocated.Casual} used`;
+        document.getElementById('balPaidUsed').textContent = `${b.used.Paid}/${b.allocated.Paid} used`;
+    } catch {}
+}
+
+async function loadHistory() {
+    const list = document.getElementById('historyList');
+    try {
+        const data = await fetchAPI(`/leaves/history/${currentUser.id}`);
+        if (!data.length) { list.innerHTML = '<p class="text-center text-gray-400 text-sm py-6">No leave history found</p>'; return; }
+        const statusClass = { approved: 'badge-green', rejected: 'badge-red', pending: 'badge-yellow' };
+        list.innerHTML = data.map(l => `
+            <div class="data-card">
+                <div class="flex items-start justify-between">
+                    <div>
+                        <p class="font-semibold text-gray-800 text-sm">${l.leave_type} Leave</p>
+                        <p class="text-xs text-gray-500 mt-0.5">${l.start_date} → ${l.end_date}</p>
+                        <p class="text-xs text-gray-400 mt-0.5 line-clamp-1">${l.reason}</p>
+                    </div>
+                    <span class="badge ${statusClass[l.status] || 'badge-gray'} ml-2 flex-shrink-0">${l.status}</span>
+                </div>
+            </div>`).join('');
+    } catch { list.innerHTML = '<p class="text-center text-red-400 text-sm">Error loading</p>'; }
+}
+</script>
+    <!-- Service Worker Registration -->
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("/sw.js")
+            .then(reg => console.log("[PWA] SW registered:", reg.scope))
+            .catch(err => console.warn("[PWA] SW failed:", err));
+        });
+      }
+    </script>
+</body>
+</html>

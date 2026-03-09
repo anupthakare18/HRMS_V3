@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <!-- PWA -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#2563eb">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="HRMS">
+    <link rel="apple-touch-icon" href="/icons/icon-152.png">
+    <link rel="apple-touch-icon" sizes="192x192" href="/icons/icon-192.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+    <title>Daily Report - HRMS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/css/style.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-50">
+<div class="dashboard-layout">
+    <aside id="sidebar" class="sidebar-container"></aside>
+    <main class="main-content">
+        <header id="header" class="top-header"></header>
+        <div class="content-area w-full mx-auto" style="max-width: 100%;">
+            <div class="card w-full">
+                <div class="card-header flex items-center gap-3">
+                    <div class="w-9 h-9 bg-blue-100 rounded-xl flex items-center justify-center"><i class="fas fa-clipboard-list text-blue-600"></i></div>
+                    <div>
+                        <h2 class="font-bold text-gray-800 text-sm">Daily Work Report</h2>
+                        <p id="todayDateText" class="text-xs text-gray-500"></p>
+                    </div>
+                </div>
+                <div class="p-4">
+                    <form id="reportForm" class="space-y-4">
+                        <div>
+                            <label class="form-label">Work Summary <span class="text-red-500">*</span></label>
+                            <textarea id="workSummary" rows="12" required class="form-input" placeholder="What did you accomplish today? Be descriptive..."></textarea>
+                        </div>
+                        <div>
+                            <label class="form-label">Notes / Blockers <span class="text-gray-400 font-normal normal-case text-xs">(optional)</span></label>
+                            <textarea id="notes" rows="3" class="form-input" placeholder="Any issues or help needed?"></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-full">
+                            <i class="fas fa-paper-plane"></i> Submit Report
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+<script src="/js/api.js"></script>
+<script src="/js/main.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+    const user = await initPage('employee', 'Daily Report');
+    if (!user) return;
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('todayDateText').textContent = new Date().toLocaleDateString('en-IN', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+    document.getElementById('reportForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+            await fetchAPI('/reports/submit', { method: 'POST', body: JSON.stringify({ employee_id: user.id, date: today, work_summary: document.getElementById('workSummary').value, notes: document.getElementById('notes').value }) });
+            showToast('Report submitted! ✅');
+            e.target.reset();
+            setTimeout(() => window.location.href = '/employee/dashboard.html', 1500);
+        } catch (err) { showToast(err.message, 'error'); }
+    });
+});
+</script>
+    <!-- Service Worker Registration -->
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("/sw.js")
+            .then(reg => console.log("[PWA] SW registered:", reg.scope))
+            .catch(err => console.warn("[PWA] SW failed:", err));
+        });
+      }
+    </script>
+</body>
+</html>

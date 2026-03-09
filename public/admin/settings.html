@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <!-- PWA -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#2563eb">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="HRMS">
+    <link rel="apple-touch-icon" href="/icons/icon-152.png">
+    <link rel="apple-touch-icon" sizes="192x192" href="/icons/icon-192.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+    <title>Settings - HRMS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/css/style.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-50">
+<div class="dashboard-layout">
+    <aside id="sidebar" class="sidebar-container"></aside>
+    <main class="main-content">
+        <header id="header" class="top-header"></header>
+        <div class="content-area w-full mx-auto">
+
+            <!-- IP Restriction -->
+            <div class="card mb-5">
+                <div class="card-header flex items-center gap-3">
+                    <div class="w-9 h-9 bg-blue-100 rounded-xl flex items-center justify-center"><i class="fas fa-shield-alt text-blue-600"></i></div>
+                    <div><h3 class="font-semibold text-gray-800 text-sm">IP Restriction</h3><p class="text-xs text-gray-400">Restrict punch in/out to office network</p></div>
+                </div>
+                <div class="p-4 space-y-4">
+                    <div class="flex items-center justify-between p-3 bg-gray-50 rounded-xl">
+                        <div>
+                            <p class="text-xs text-gray-500">Current Office IP</p>
+                            <p id="currentIP" class="font-mono font-bold text-gray-800">Loading...</p>
+                        </div>
+                        <span id="ipBadge" class="badge badge-gray">-</span>
+                    </div>
+                    <div class="p-3 bg-blue-50 rounded-xl">
+                        <p class="text-xs text-blue-600 font-medium">Your Current IP</p>
+                        <p id="myIP" class="font-mono font-bold text-blue-700">Detecting...</p>
+                    </div>
+                    <button onclick="autoDetect()" id="autoBtn" class="btn btn-primary btn-full"><i class="fas fa-crosshairs mr-2"></i>Auto-Detect & Set My IP</button>
+                    <div class="flex gap-3">
+                        <input type="text" id="manualIP" class="form-input flex-1" placeholder="e.g. 203.192.45.67">
+                        <button onclick="setManualIP()" class="btn btn-success px-4">Save</button>
+                    </div>
+                    <button onclick="removeIP()" class="btn btn-secondary btn-full text-red-500"><i class="fas fa-lock-open mr-2"></i>Disable IP Restriction</button>
+                </div>
+            </div>
+
+            <!-- Shift & Leave Settings -->
+            <div class="card mb-5">
+                <div class="card-header flex items-center gap-3">
+                    <div class="w-9 h-9 bg-orange-100 rounded-xl flex items-center justify-center"><i class="fas fa-clock text-orange-500"></i></div>
+                    <div><h3 class="font-semibold text-gray-800 text-sm">Shift & Leave Settings</h3><p class="text-xs text-gray-400">Shift hours, overtime rate, annual leave days</p></div>
+                </div>
+                <div class="p-4">
+                    <form id="shiftForm" class="space-y-4">
+                        <div class="grid grid-cols-2 gap-3">
+                            <div><label class="form-label">Shift Start</label><input type="time" id="shiftStart" class="form-input"></div>
+                            <div><label class="form-label">Shift End</label><input type="time" id="shiftEnd" class="form-input"></div>
+                        </div>
+                        <div><label class="form-label">Overtime Rate (₹/hour)</label><input type="number" id="otRate" class="form-input" placeholder="100" min="0"></div>
+                        <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider pt-1">Annual Leave Allocation</p>
+                        <div class="grid grid-cols-3 gap-3">
+                            <div><label class="form-label">Sick</label><input type="number" id="sickDays" class="form-input" min="0"></div>
+                            <div><label class="form-label">Casual</label><input type="number" id="casualDays" class="form-input" min="0"></div>
+                            <div><label class="form-label">Paid</label><input type="number" id="paidDays" class="form-input" min="0"></div>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-full"><i class="fas fa-save mr-2"></i>Save Settings</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Info -->
+            <div class="p-4 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-700 space-y-1">
+                <p class="font-semibold">💡 Tips</p>
+                <p>• Overtime is calculated automatically when employees punch out past shift end time.</p>
+                <p>• Leave balance is tracked per calendar year and resets every January.</p>
+                <p>• IP restriction only applies to employee punch in/out — admin login is always allowed.</p>
+            </div>
+
+        </div>
+    </main>
+</div>
+<script src="/js/api.js"></script>
+<script src="/js/main.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+    await initPage('admin', 'Settings');
+    loadIP(); loadMyIP(); loadShiftSettings();
+    document.getElementById('shiftForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+            await fetchAPI('/settings/shift', { method:'POST', body: JSON.stringify({
+                shift_start: document.getElementById('shiftStart').value,
+                shift_end: document.getElementById('shiftEnd').value,
+                overtime_rate_per_hour: document.getElementById('otRate').value,
+                sick_leave_days: document.getElementById('sickDays').value,
+                casual_leave_days: document.getElementById('casualDays').value,
+                paid_leave_days: document.getElementById('paidDays').value
+            })});
+            showToast('Settings saved ✅');
+        } catch (err) { showToast(err.message, 'error'); }
+    });
+});
+async function loadIP() {
+    try {
+        const d = await fetchAPI('/settings/ip');
+        document.getElementById('currentIP').textContent = d.office_ip || 'Not set';
+        const badge = document.getElementById('ipBadge');
+        if (d.office_ip) { badge.textContent = 'Active'; badge.className = 'badge badge-green'; }
+        else { badge.textContent = 'Disabled'; badge.className = 'badge badge-gray'; }
+    } catch {}
+}
+async function loadMyIP() {
+    try { const d = await fetchAPI('/settings/myip'); document.getElementById('myIP').textContent = d.ip || 'Unknown'; }
+    catch {}
+}
+async function loadShiftSettings() {
+    try {
+        const s = await fetchAPI('/settings/shift');
+        document.getElementById('shiftStart').value = s.shift_start;
+        document.getElementById('shiftEnd').value = s.shift_end;
+        document.getElementById('otRate').value = s.overtime_rate_per_hour;
+        document.getElementById('sickDays').value = s.sick_leave_days;
+        document.getElementById('casualDays').value = s.casual_leave_days;
+        document.getElementById('paidDays').value = s.paid_leave_days;
+    } catch {}
+}
+async function autoDetect() {
+    const btn = document.getElementById('autoBtn'); btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Detecting...';
+    try { const d = await fetchAPI('/settings/ip/autodetect', {method:'POST'}); showToast(`IP set: ${d.ip} ✅`); loadIP(); }
+    catch (err) { showToast(err.message, 'error'); }
+    finally { btn.disabled = false; btn.innerHTML = '<i class="fas fa-crosshairs mr-2"></i>Auto-Detect & Set My IP'; }
+}
+async function setManualIP() {
+    const ip = document.getElementById('manualIP').value.trim();
+    if (!ip) return showToast('Enter an IP address', 'error');
+    if (!/^(\d{1,3}\.){3}\d{1,3}$/.test(ip)) return showToast('Invalid IP format', 'error');
+    try { await fetchAPI('/settings/ip', {method:'POST', body:JSON.stringify({ip})}); showToast('IP saved ✅'); document.getElementById('manualIP').value=''; loadIP(); }
+    catch (err) { showToast(err.message, 'error'); }
+}
+async function removeIP() {
+    if (!confirm('Disable IP restriction? Employees can punch from anywhere.')) return;
+    try { await fetchAPI('/settings/ip', {method:'DELETE'}); showToast('IP restriction disabled'); loadIP(); }
+    catch (err) { showToast(err.message, 'error'); }
+}
+</script>
+    <!-- Service Worker Registration -->
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("/sw.js")
+            .then(reg => console.log("[PWA] SW registered:", reg.scope))
+            .catch(err => console.warn("[PWA] SW failed:", err));
+        });
+      }
+    </script>
+</body>
+</html>

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <!-- PWA -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#2563eb">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="HRMS">
+    <link rel="apple-touch-icon" href="/icons/icon-152.png">
+    <link rel="apple-touch-icon" sizes="192x192" href="/icons/icon-192.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+    <title>Admin Dashboard - HRMS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/css/style.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-50">
+<div class="dashboard-layout">
+    <aside id="sidebar" class="sidebar-container"></aside>
+    <main class="main-content">
+        <header id="header" class="top-header"></header>
+        <div class="content-area">
+
+            <div class="mb-5">
+                <h2 class="text-xl font-bold text-gray-800">Overview</h2>
+                <p id="sysTime" class="text-sm text-gray-500 mt-0.5"></p>
+            </div>
+
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+                <div class="stat-card">
+                    <div class="flex items-center gap-2 mb-2"><div class="w-7 h-7 bg-blue-100 rounded-lg flex items-center justify-center"><i class="fas fa-users text-blue-600 text-xs"></i></div><span class="text-xs text-gray-500">Employees</span></div>
+                    <p id="statEmployees" class="text-2xl font-bold text-gray-800">-</p>
+                </div>
+                <div class="stat-card">
+                    <div class="flex items-center gap-2 mb-2"><div class="w-7 h-7 bg-green-100 rounded-lg flex items-center justify-center"><i class="fas fa-fingerprint text-green-600 text-xs"></i></div><span class="text-xs text-gray-500">Present Today</span></div>
+                    <p id="statAttendance" class="text-2xl font-bold text-gray-800">-</p>
+                </div>
+                <div class="stat-card">
+                    <div class="flex items-center gap-2 mb-2"><div class="w-7 h-7 bg-yellow-100 rounded-lg flex items-center justify-center"><i class="fas fa-calendar-times text-yellow-600 text-xs"></i></div><span class="text-xs text-gray-500">Pending Leaves</span></div>
+                    <p id="statLeaves" class="text-2xl font-bold text-gray-800">-</p>
+                </div>
+                <div class="stat-card">
+                    <div class="flex items-center gap-2 mb-2"><div class="w-7 h-7 bg-purple-100 rounded-lg flex items-center justify-center"><i class="fas fa-file-alt text-purple-600 text-xs"></i></div><span class="text-xs text-gray-500">Reports Today</span></div>
+                    <p id="statReports" class="text-2xl font-bold text-gray-800">-</p>
+                </div>
+            </div>
+
+            <h3 class="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3">Quick Actions</h3>
+            <div class="grid grid-cols-2 lg:grid-cols-3 gap-3 mb-6">
+                <a href="/admin/employees.html" class="card p-4 flex items-center gap-3 active:scale-95 transition-transform">
+                    <div class="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center flex-shrink-0"><i class="fas fa-user-plus text-blue-600"></i></div>
+                    <span class="text-sm font-semibold text-gray-700">Add Employee</span>
+                </a>
+                <a href="/admin/leaves.html" class="card p-4 flex items-center gap-3 active:scale-95 transition-transform">
+                    <div class="w-10 h-10 bg-yellow-100 rounded-xl flex items-center justify-center flex-shrink-0"><i class="fas fa-check-circle text-yellow-600"></i></div>
+                    <span class="text-sm font-semibold text-gray-700">Approve Leaves</span>
+                </a>
+                <a href="/admin/payroll.html" class="card p-4 flex items-center gap-3 active:scale-95 transition-transform">
+                    <div class="w-10 h-10 bg-green-100 rounded-xl flex items-center justify-center flex-shrink-0"><i class="fas fa-rupee-sign text-green-600"></i></div>
+                    <span class="text-sm font-semibold text-gray-700">Run Payroll</span>
+                </a>
+                <a href="/admin/attendance.html" class="card p-4 flex items-center gap-3 active:scale-95 transition-transform">
+                    <div class="w-10 h-10 bg-indigo-100 rounded-xl flex items-center justify-center flex-shrink-0"><i class="fas fa-clock text-indigo-600"></i></div>
+                    <span class="text-sm font-semibold text-gray-700">View Attendance</span>
+                </a>
+                <a href="/admin/reports.html" class="card p-4 flex items-center gap-3 active:scale-95 transition-transform">
+                    <div class="w-10 h-10 bg-purple-100 rounded-xl flex items-center justify-center flex-shrink-0"><i class="fas fa-file-alt text-purple-600"></i></div>
+                    <span class="text-sm font-semibold text-gray-700">Work Reports</span>
+                </a>
+                <a href="/admin/settings.html" class="card p-4 flex items-center gap-3 active:scale-95 transition-transform">
+                    <div class="w-10 h-10 bg-gray-100 rounded-xl flex items-center justify-center flex-shrink-0"><i class="fas fa-cog text-gray-600"></i></div>
+                    <span class="text-sm font-semibold text-gray-700">Settings</span>
+                </a>
+            </div>
+
+            <!-- Punch Reminder -->
+            <div class="card p-4 border-orange-200 bg-orange-50">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <i class="fas fa-bell text-orange-500 text-xl"></i>
+                        <div>
+                            <p class="font-semibold text-orange-800 text-sm">Punch-Out Reminders</p>
+                            <p class="text-xs text-orange-600">Notify employees who forgot to punch out</p>
+                        </div>
+                    </div>
+                    <button onclick="sendReminders()" class="btn btn-secondary text-xs px-3 py-2" id="reminderBtn">
+                        Send
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </main>
+</div>
+<script src="/js/api.js"></script>
+<script src="/js/main.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+    const user = await initPage('admin', 'Admin Dashboard');
+    if (!user) return;
+    setInterval(() => {
+        const d = new Date();
+        const timeForm = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+        const dateForm = d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+        document.getElementById('sysTime').textContent = `${dateForm}, ${timeForm}`;
+    }, 1000);
+    try {
+        const stats = await fetchAPI('/admin/dashboard-stats');
+        document.getElementById('statEmployees').textContent = stats.totalEmployees;
+        document.getElementById('statAttendance').textContent = stats.todayAttendance;
+        document.getElementById('statLeaves').textContent = stats.pendingLeaves;
+        document.getElementById('statReports').textContent = stats.submittedReports;
+    } catch {}
+});
+
+async function sendReminders() {
+    const btn = document.getElementById('reminderBtn');
+    btn.textContent = 'Sending...'; btn.disabled = true;
+    try {
+        const r = await fetchAPI('/attendance/send-reminders', { method: 'POST' });
+        showToast(r.message);
+    } catch (err) { showToast(err.message, 'error'); }
+    finally { btn.textContent = 'Send'; btn.disabled = false; }
+}
+</script>
+    <!-- Service Worker Registration -->
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("/sw.js")
+            .then(reg => console.log("[PWA] SW registered:", reg.scope))
+            .catch(err => console.warn("[PWA] SW failed:", err));
+        });
+      }
+    </script>
+</body>
+</html>

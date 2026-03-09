@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <!-- PWA -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#2563eb">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="HRMS">
+    <link rel="apple-touch-icon" href="/icons/icon-152.png">
+    <link rel="apple-touch-icon" sizes="192x192" href="/icons/icon-192.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+    <title>Profile - HRMS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="/css/style.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-50">
+<div class="dashboard-layout">
+    <aside id="sidebar" class="sidebar-container"></aside>
+    <main class="main-content">
+        <header id="header" class="top-header"></header>
+        <div class="content-area w-full mx-auto">
+
+            <!-- Profile Card -->
+            <div class="card mb-4 overflow-hidden">
+                <div class="bg-gradient-to-r from-blue-600 to-indigo-600 p-8 text-center text-white">
+                    <div class="w-20 h-20 bg-white/20 rounded-full mx-auto flex items-center justify-center text-3xl font-bold mb-3">
+                        <span id="profileInitials">U</span>
+                    </div>
+                    <h2 id="profileName" class="text-xl font-bold">-</h2>
+                    <p id="profileDesignation" class="text-white font-medium text-sm mt-1">-</p>
+                    <p id="profileDept" class="text-blue-200 text-xs mt-0.5">-</p>
+                    <span id="profileRoleBadge" class="mt-2 inline-block bg-white/20 text-white text-xs px-3 py-1 rounded-full font-medium">Employee</span>
+                </div>
+                <div class="p-4 space-y-3">
+                    <div class="flex items-center gap-3 p-3 bg-gray-50 rounded-xl">
+                        <div class="w-9 h-9 bg-blue-100 rounded-lg flex items-center justify-center"><i class="fas fa-envelope text-blue-600 text-sm"></i></div>
+                        <div><p class="text-xs text-gray-500">Email</p><p id="profileEmail" class="text-sm font-medium text-gray-800 break-all">-</p></div>
+                    </div>
+                    <div class="flex items-center gap-3 p-3 bg-gray-50 rounded-xl">
+                        <div class="w-9 h-9 bg-purple-100 rounded-lg flex items-center justify-center"><i class="fas fa-id-badge text-purple-600 text-sm"></i></div>
+                        <div><p class="text-xs text-gray-500">Employee ID</p><p id="profileId" class="text-sm font-medium text-gray-800">-</p></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Change Password -->
+            <div class="card mb-4">
+                <div class="card-header flex items-center gap-2">
+                    <i class="fas fa-lock text-orange-500"></i>
+                    <h3 class="font-semibold text-gray-800 text-sm">Change Password</h3>
+                </div>
+                <div class="p-4">
+                    <form id="passwordForm" class="space-y-3">
+                        <div>
+                            <label class="form-label">Current Password</label>
+                            <input type="password" id="currentPassword" required class="form-input" placeholder="••••••••">
+                        </div>
+                        <div>
+                            <label class="form-label">New Password</label>
+                            <input type="password" id="newPassword" required class="form-input" placeholder="Min 6 characters">
+                        </div>
+                        <div>
+                            <label class="form-label">Confirm New Password</label>
+                            <input type="password" id="confirmPassword" required class="form-input" placeholder="Repeat new password">
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-full">
+                            <i class="fas fa-key"></i> Update Password
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Logout -->
+            <button onclick="logout()" class="btn btn-danger btn-full">
+                <i class="fas fa-sign-out-alt"></i> Sign Out
+            </button>
+
+        </div>
+    </main>
+</div>
+<script src="/js/api.js"></script>
+<script src="/js/main.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+    const user = await initPage('employee', 'My Profile');
+    if (!user) return;
+
+    document.getElementById('profileInitials').textContent = user.name.charAt(0).toUpperCase();
+    document.getElementById('profileName').textContent = user.name;
+    document.getElementById('profileDesignation').textContent = user.designation || 'Employee';
+    document.getElementById('profileDept').textContent = user.department || 'Not Assigned';
+    document.getElementById('profileRoleBadge').textContent = user.role === 'admin' ? 'Admin' : 'Employee';
+    document.getElementById('profileEmail').textContent = user.email;
+    document.getElementById('profileId').textContent = user.id?.toString().slice(-8).toUpperCase() || '-';
+
+    document.getElementById('passwordForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const current = document.getElementById('currentPassword').value;
+        const newPw = document.getElementById('newPassword').value;
+        const confirm = document.getElementById('confirmPassword').value;
+        if (newPw !== confirm) return showToast('Passwords do not match', 'error');
+        if (newPw.length < 6) return showToast('Password must be at least 6 characters', 'error');
+        try {
+            await fetchAPI(`/employees/${user.id}/change-password`, {
+                method: 'POST',
+                body: JSON.stringify({ current_password: current, new_password: newPw })
+            });
+            showToast('Password changed successfully! 🔐');
+            e.target.reset();
+        } catch (err) { showToast(err.message, 'error'); }
+    });
+});
+</script>
+    <!-- Service Worker Registration -->
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("/sw.js")
+            .then(reg => console.log("[PWA] SW registered:", reg.scope))
+            .catch(err => console.warn("[PWA] SW failed:", err));
+        });
+      }
+    </script>
+</body>
+</html>
